@@ -347,4 +347,32 @@ public sealed class QueueApiTests
         var invalid = await client.GetAsync("/api/queue?status=Invalid");
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
     }
+
+    [Fact]
+    public async Task HealthEndpoint_Returns200Healthy()
+    {
+        using var factory = new CustomWebApplicationFactory();
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync("/health");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var body = await response.Content.ReadAsStringAsync();
+        using var json = JsonDocument.Parse(body);
+        Assert.Equal("Healthy", json.RootElement.GetProperty("status").GetString());
+        Assert.Equal("Connected", json.RootElement.GetProperty("database").GetString());
+    }
+
+    [Fact]
+    public async Task SwaggerUi_IsAccessible()
+    {
+        using var factory = new CustomWebApplicationFactory();
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync("/swagger/index.html");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.Contains("Swagger UI", html, StringComparison.OrdinalIgnoreCase);
+    }
 }

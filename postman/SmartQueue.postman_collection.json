@@ -1,0 +1,313 @@
+{
+  "info": {
+    "name": "Smart Queue API",
+    "_postman_id": "a7c9e124-9c6b-4f88-9b7a-21f7b0d6a001",
+    "description": "Postman collection for the Smart Queue API (NVPL-BE-01) covering health, queue lifecycle, validation, and error cases.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5080"
+    },
+    {
+      "key": "customerId",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health Check",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+              "pm.test('Database is connected', () => pm.expect(pm.response.json().database).to.eql('Connected'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": ["{{baseUrl}}"],
+          "path": ["health"]
+        }
+      }
+    },
+    {
+      "name": "Enqueue Customer (Murad)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 201', () => pm.response.to.have.status(201));",
+              "const json = pm.response.json();",
+              "pm.expect(json.status).to.eql('Waiting');",
+              "pm.collectionVariables.set('customerId', String(json.id));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Murad\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/queue",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "queue"]
+        }
+      }
+    },
+    {
+      "name": "Enqueue Customer (Leyla)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 201', () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Leyla\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/queue",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "queue"]
+        }
+      }
+    },
+    {
+      "name": "Enqueue Invalid Customer (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"   \"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/queue",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "queue"]
+        }
+      }
+    },
+    {
+      "name": "List Waiting Queue",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+              "pm.expect(pm.response.json()).to.be.an('array');"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/queue",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "queue"]
+        }
+      }
+    },
+    {
+      "name": "List All Queue Entries",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/queue?status=All",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "queue"],
+          "query": [
+            {
+              "key": "status",
+              "value": "All"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Get Customer By ID",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/queue/{{customerId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "queue", "{{customerId}}"]
+        }
+      }
+    },
+    {
+      "name": "Call Next Customer",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+              "pm.expect(pm.response.json().status).to.eql('Serving');"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/queue/next",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "queue", "next"]
+        }
+      }
+    },
+    {
+      "name": "Complete Serving Customer",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+              "pm.expect(pm.response.json().status).to.eql('Completed');"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/queue/{{customerId}}/complete",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "queue", "{{customerId}}", "complete"]
+        }
+      }
+    },
+    {
+      "name": "Delete Customer",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/queue/{{customerId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "queue", "{{customerId}}"]
+        }
+      }
+    },
+    {
+      "name": "Get Non-Existent Customer (404)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/queue/999999",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "queue", "999999"]
+        }
+      }
+    }
+  ]
+}

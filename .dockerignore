@@ -1,0 +1,13 @@
+**/bin/
+**/obj/
+.vs/
+.git/
+.gitignore
+TestResults/
+**/appsettings.Development.json
+**/appsettings.Local.json
+.env
+.env.*
+!.env.example
+README.md
+postman/
