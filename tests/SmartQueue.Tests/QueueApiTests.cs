@@ -237,5 +237,114 @@ public sealed class QueueApiTests
         Assert.True(paths.TryGetProperty("/api/queue", out _));
         Assert.True(paths.TryGetProperty("/api/queue/next", out _));
         Assert.True(paths.TryGetProperty("/api/queue/{id}", out _));
+        Assert.True(paths.TryGetProperty("/api/queue/{id}/complete", out _));
+    }
+
+    [Fact]
+    public async Task Complete_ServingCustomer_Returns200AndMarksCompleted()
+    {
+        using var factory = new CustomWebApplicationFactory();
+        using var client = factory.CreateClient();
+
+        await client.PostAsJsonAsync("/api/queue", new { name = "Aysel" });
+        var called = await (await client.PostAsync("/api/queue/next", null))
+            .Content.ReadFromJsonAsync<QueueEntryResponse>(JsonOptions);
+        Assert.NotNull(called);
+
+        var completeResponse = await client.PostAsync($"/api/queue/{called.Id}/complete", null);
+        Assert.Equal(HttpStatusCode.OK, completeResponse.StatusCode);
+
+        var completed = await completeResponse.Content.ReadFromJsonAsync<QueueEntryResponse>(JsonOptions);
+        Assert.NotNull(completed);
+        Assert.Equal(called.Id, completed.Id);
+        Assert.Equal("Completed", completed.Status);
+    }
+
+    [Fact]
+    public async Task Complete_WaitingCustomer_Returns409Conflict()
+    {
+        using var factory = new CustomWebApplicationFactory();
+        using var client = factory.CreateClient();
+
+        var created = await (await client.PostAsJsonAsync("/api/queue", new { name = "WaitingUser" }))
+            .Content.ReadFromJsonAsync<QueueItemResponse>(JsonOptions);
+        Assert.NotNull(created);
+
+        var response = await client.PostAsync($"/api/queue/{created.Id}/complete", null);
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+
+        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(JsonOptions);
+        Assert.NotNull(problem);
+        Assert.Equal(409, problem.Status);
+    }
+
+    [Fact]
+    public async Task Complete_AlreadyCompletedCustomer_Returns409Conflict()
+    {
+        using var factory = new CustomWebApplicationFactory();
+        using var client = factory.CreateClient();
+
+        await client.PostAsJsonAsync("/api/queue", new { name = "Murad" });
+        var called = await (await client.PostAsync("/api/queue/next", null))
+            .Content.ReadFromJsonAsync<QueueEntryResponse>(JsonOptions);
+        Assert.NotNull(called);
+
+        var firstComplete = await client.PostAsync($"/api/queue/{called.Id}/complete", null);
+        Assert.Equal(HttpStatusCode.OK, firstComplete.StatusCode);
+
+        var secondComplete = await client.PostAsync($"/api/queue/{called.Id}/complete", null);
+        Assert.Equal(HttpStatusCode.Conflict, secondComplete.StatusCode);
+    }
+
+    [Fact]
+    public async Task Complete_NonExistentCustomer_Returns404NotFound()
+    {
+        using var factory = new CustomWebApplicationFactory();
+        using var client = factory.CreateClient();
+
+        var response = await client.PostAsync("/api/queue/888888/complete", null);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetQueue_WithStatusFilter_ReturnsMatchingEntries()
+    {
+        using var factory = new CustomWebApplicationFactory();
+        using var client = factory.CreateClient();
+
+        await client.PostAsJsonAsync("/api/queue", new { name = "One" });
+        await client.PostAsJsonAsync("/api/queue", new { name = "Two" });
+        await client.PostAsJsonAsync("/api/queue", new { name = "Three" });
+
+        var firstCalled = await (await client.PostAsync("/api/queue/next", null))
+            .Content.ReadFromJsonAsync<QueueEntryResponse>(JsonOptions);
+        Assert.NotNull(firstCalled);
+        await client.PostAsync($"/api/queue/{firstCalled.Id}/complete", null);
+        await client.PostAsync("/api/queue/next", null);
+
+        var serving = await client.GetFromJsonAsync<List<QueueItemResponse>>("/api/queue?status=Serving", JsonOptions);
+        Assert.NotNull(serving);
+        Assert.Single(serving);
+        Assert.Equal("Two", serving[0].Name);
+        Assert.Null(serving[0].Position);
+
+        var completed = await client.GetFromJsonAsync<List<QueueItemResponse>>("/api/queue?status=Completed", JsonOptions);
+        Assert.NotNull(completed);
+        Assert.Single(completed);
+        Assert.Equal("One", completed[0].Name);
+        Assert.Null(completed[0].Position);
+
+        var all = await client.GetFromJsonAsync<List<QueueItemResponse>>("/api/queue?status=All", JsonOptions);
+        Assert.NotNull(all);
+        Assert.Equal(3, all.Count);
+        Assert.Equal("Completed", all[0].Status);
+        Assert.Null(all[0].Position);
+        Assert.Equal("Serving", all[1].Status);
+        Assert.Null(all[1].Position);
+        Assert.Equal("Waiting", all[2].Status);
+        Assert.Equal(1, all[2].Position);
+
+        var invalid = await client.GetAsync("/api/queue?status=Invalid");
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
     }
 }

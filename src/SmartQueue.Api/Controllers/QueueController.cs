@@ -27,14 +27,16 @@ public sealed class QueueController(IQueueService queueService) : ControllerBase
     }
 
     /// <summary>
-    /// Returns all waiting customers ordered FIFO with their 1-based queue position.
+    /// Returns customers ordered FIFO, defaulting to Waiting customers with their 1-based queue position.
     /// </summary>
     [HttpGet]
     [ProducesResponseType(typeof(IReadOnlyList<QueueItemResponse>), StatusCodes.Status200OK)]
-    public async Task<ActionResult<IReadOnlyList<QueueItemResponse>>> GetWaitingQueue(
-        CancellationToken cancellationToken)
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<IReadOnlyList<QueueItemResponse>>> GetQueue(
+        [FromQuery] string? status = null,
+        CancellationToken cancellationToken = default)
     {
-        var queue = await queueService.GetWaitingQueueAsync(cancellationToken);
+        var queue = await queueService.GetQueueAsync(status, cancellationToken);
         return Ok(queue);
     }
 
@@ -53,7 +55,7 @@ public sealed class QueueController(IQueueService queueService) : ControllerBase
     }
 
     /// <summary>
-    /// Calls the next waiting customer in FIFO order and transitions them to Serving status.
+    /// Atomically claims the next waiting customer in FIFO order and transitions them to Serving status.
     /// </summary>
     [HttpPost("next")]
     [ProducesResponseType(typeof(QueueEntryResponse), StatusCodes.Status200OK)]
@@ -62,6 +64,21 @@ public sealed class QueueController(IQueueService queueService) : ControllerBase
     {
         var nextCustomer = await queueService.CallNextAsync(cancellationToken);
         return Ok(nextCustomer);
+    }
+
+    /// <summary>
+    /// Marks a currently Serving customer as Completed.
+    /// </summary>
+    [HttpPost("{id:int}/complete")]
+    [ProducesResponseType(typeof(QueueEntryResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<QueueEntryResponse>> Complete(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        var completedCustomer = await queueService.CompleteAsync(id, cancellationToken);
+        return Ok(completedCustomer);
     }
 
     /// <summary>
